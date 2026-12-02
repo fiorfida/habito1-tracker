@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { C, card, inp, btnPrimario } from "../theme";
 import { SLabel, SalidaChip, COLOR_SALIDA } from "../components/ui";
 import { MatrizDecision } from "../components/Chispa";
-import { MISION, VISION_ALT, ROLES, nombreRol, SALIDAS, SALIDAS_SEMANA } from "../content/contenido";
+import { MISION, VISION_ALT, ROLES, nombreRol, SALIDAS, SALIDAS_SEMANA, ESTADOS_DECISION, CENTROS_TEXTOS } from "../content/contenido";
+import { examenVigente, decisionesActivas, decisionVencida, registrarSemana } from "../lib/centros";
 import { salidasSemana } from "../lib/habito2";
 import { formatDate, dayOfWeek, todayBsAs, addDays } from "../lib/fechas";
 import { trimestreDe, nombreTrimestre } from "../lib/periodos";
@@ -84,9 +85,13 @@ function sincronizarMetas(items, metas){
 
 // ─── Asistente ─────────────────────────────────────────────────────────
 export default function RevisionSemanal(props){
-  const { W, P, revDoc, planDoc, planLog, semanaLog, registros, mananaLog, todos, pesos, onGuardar, onTodo, planTrim, objetivos, relatoAnio } = props;
+  const { W, P, revDoc, planDoc, planLog, semanaLog, registros, mananaLog, todos, pesos, onGuardar, onTodo, planTrim, objetivos, relatoAnio,
+    centrosLog, onGuardarCentros } = props;
   const [rev, setRev]   = useState(()=>revInicial(revDoc));
   const [plan, setPlan] = useState(()=>planInicial(planDoc, W));
+  // Hábito 2 · decisiones del autoexamen de centros vigente. Solo se registran las que se tocaron.
+  const vigente = examenVigente(centrosLog, trimestreDe(todayBsAs()));
+  const [seguimiento, setSeguimiento] = useState({}); // {decisionId: {estado, nota}}
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -109,7 +114,16 @@ export default function RevisionSemanal(props){
     t0.current = ahora;
     const nuevoPlan = { ...plan, items: sincronizarMetas(plan.items, plan.metas) };
     setRev(nuevoRev); setPlan(nuevoPlan);
-    const ok = await onGuardar(nuevoRev, nuevoPlan);
+    const pedidos = [onGuardar(nuevoRev, nuevoPlan)];
+    if (vigente && Object.keys(seguimiento).length) {
+      const decisiones = (vigente.doc.decisiones||[]).map(d=>{
+        const s = seguimiento[d.id];
+        return s ? registrarSemana(d, W, s.estado, s.nota) : d;
+      });
+      pedidos.push(onGuardarCentros(vigente.K, {...vigente.doc, decisiones}));
+      setSeguimiento({});
+    }
+    const ok = (await Promise.all(pedidos)).every(Boolean);
     setGuardando(false);
     return ok;
   };
@@ -134,7 +148,7 @@ export default function RevisionSemanal(props){
   };
 
   const ctx = { W, P, rev, setRev, setRefl, plan, setPlan, setItems, setItem, planLog, semanaLog, registros, mananaLog, todos, onTodo, pesos, planTrim, objetivos,
-    disp, objetivo, dem, excedido };
+    disp, objetivo, dem, excedido, vigente, seguimiento, setSeguimiento };
 
   return (
     <div>
@@ -334,13 +348,14 @@ function InsumosRol({rol, semana, planTrim, objetivos}){
 }
 
 // ─── 4. Reflexión semanal ──────────────────────────────────────────────
-function Paso4({W, registros, rev, setRev, setRefl}){
+function Paso4({W, registros, rev, setRev, setRefl, vigente, seguimiento, setSeguimiento}){
   const [nueva, setNueva] = useState("");
   const pre = rev.reflexion.preocupaciones || [];
   const agregar = () => { if(!nueva.trim()) return; setRefl({preocupaciones:[...pre, {id:nuevoId(), texto:nueva.trim(), control:null}]}); setNueva(""); };
   return (
     <>
       <SalidasDeLaSemana W={W} registros={registros} rev={rev} setRev={setRev}/>
+      <DecisionesTrimestre W={W} vigente={vigente} seguimiento={seguimiento} setSeguimiento={setSeguimiento}/>
       <div style={card}>
         <SLabel>Círculo de influencia — qué me preocupó esta semana</SLabel>
         {pre.map(p=>(
@@ -368,6 +383,42 @@ function Paso4({W, registros, rev, setRev, setRefl}){
         <input value={rev.reflexion.intencion} onChange={e=>setRefl({intencion:e.target.value})} placeholder="Una línea" style={{...inp,fontSize:13}}/>
       </div>
     </>
+  );
+}
+
+// Hábito 2 · seguimiento de las decisiones del autoexamen de centros vigente (centros/{K}).
+// Lista las activas y las que ya se registraron esta semana (para poder corregirlas).
+// Al guardar la revisión: estado + {semana:W, estado, nota} en el historial de cada una tocada.
+function DecisionesTrimestre({W, vigente, seguimiento, setSeguimiento}){
+  if (!vigente) return null;
+  const hoy = todayBsAs();
+  const activas = new Set(decisionesActivas(vigente.doc).map(d=>d.id));
+  const lista = (vigente.doc.decisiones||[]).filter(d=>d.texto?.trim() && (activas.has(d.id) || (d.historial||[]).some(h=>h.semana===W)));
+  if (!lista.length) return null;
+  const T = CENTROS_TEXTOS;
+  return (
+    <div style={{...card,borderLeft:`4px solid ${C.navy}`}}>
+      <SLabel>{T.semanaTitulo} · {nombreTrimestre(vigente.K)}</SLabel>
+      {lista.map(d=>{
+        const deSemana = (d.historial||[]).find(h=>h.semana===W);
+        const s = seguimiento[d.id] || { estado: deSemana?.estado || d.estado || "pendiente", nota: deSemana?.nota || "" };
+        const cambiar = (c) => setSeguimiento(x=>({...x, [d.id]:{...s, ...c}}));
+        const vencida = decisionVencida(d, hoy) && !["hecha","descartada"].includes(s.estado);
+        return (
+          <div key={d.id} style={{padding:"10px 0",borderTop:`1px solid ${C.border}`}}>
+            <div style={{fontSize:13,fontWeight:600,color:C.navy,lineHeight:1.4}}>{d.texto}</div>
+            <div style={{fontSize:12,marginTop:2,color:vencida?C.warn:C.textMuted,fontWeight:vencida?700:400}}>
+              {d.fecha ? `${formatDate(d.fecha)}${vencida?` · ${T.vencida}`:""}` : T.sinFecha}
+              {d.comoSeQueLaCumpli && <span style={{color:C.textMuted,fontWeight:400}}> · Cómo sé: {d.comoSeQueLaCumpli}</span>}
+            </div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>
+              {ESTADOS_DECISION.map(o=><button key={o.v} onClick={()=>cambiar({estado:o.v})} style={chip(s.estado===o.v)}>{o.t}</button>)}
+            </div>
+            <input value={s.nota} onChange={e=>cambiar({nota:e.target.value})} placeholder={T.semanaNota} style={{...inp,fontSize:12,marginTop:6}}/>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
