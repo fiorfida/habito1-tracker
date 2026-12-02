@@ -13,6 +13,8 @@ import Pendientes from "./Pendientes";
 import RevisionAnual from "./RevisionAnual";
 import RevisionMensual from "./RevisionMensual";
 import CierreMensual from "../components/CierreMensual";
+import { AutoexamenSuelto } from "../components/AutoexamenCentros";
+import { examenVigente, examenAnterior, examenInicial, datosTrimestre } from "../lib/centros";
 
 export default function Periodica(props){
   const { sub, setSub, semanaEstado, mensualEstado, trimEstado, todos } = props;
@@ -92,6 +94,17 @@ function Mensual(props){
   );
 }
 
+// Fuera de ventana: el autoexamen de centros vigente, editable. El T4 no tiene ventana
+// trimestral, así que en el T4 se edita (o se empieza) el examen del trimestre en curso.
+function CentrosFueraDeVentana({actual, centrosLog, registros, mananaLog, planLog, onGuardarCentros}){
+  const hoy = todayBsAs();
+  const K = actual.endsWith("-Q4") ? actual : examenVigente(centrosLog, actual)?.K;
+  if (!K) return null;
+  const anterior = examenAnterior(K, centrosLog);
+  return <AutoexamenSuelto key={K+(centrosLog[K]?"":"-nuevo")} K={K} examenIni={examenInicial(K, centrosLog[K], anterior, hoy)} anterior={anterior}
+    datos={datosTrimestre(K, hoy, {registros, mananaLog, planLog})} onGuardar={onGuardarCentros}/>;
+}
+
 function Trimestral(props){
   const { ventanaT, trimEstado, trimestreLog, planTrim, objetivos, chispa } = props;
   const actual = trimestreDe(todayBsAs());
@@ -104,6 +117,7 @@ function Trimestral(props){
           : <Banner color={C.warn} bg={C.warnBg} borde={C.warn} titulo={`⭐ Revisión trimestral ${nombreTrimestre(K)} disponible`} detalle={`Hasta el ${formatDate(ventanaT.hasta)} · guía trimestral de Superhábitos`}/>}
         <RevisionTrimestral key={K} K={K} doc={trimestreLog[K]} planTrim={planTrim} objetivos={objetivos} pesos={chispa.pesos}
           registros={props.registros} mananaLog={props.mananaLog} semanaLog={props.semanaLog} mensualLog={props.mensualLog}
+          planLog={props.planLog} centrosLog={props.centrosLog} onGuardarCentros={props.onGuardarCentros}
           onGuardar={props.onGuardarTrimestral} onGuardarPlan={props.onGuardarPlanTrim}/>
       </div>
     );
@@ -112,6 +126,7 @@ function Trimestral(props){
     <div>
       <Banner color={C.textSecond} bg={C.surfaceAlt} borde={C.border} titulo={`⭐ Próxima revisión trimestral: ${formatDate(ventanaT.proxima)}`}
         detalle="El cierre del T4 se hace junto con la revisión anual (desde el 15/12)."/>
+      <CentrosFueraDeVentana {...props} actual={actual}/>
       <SLabel>Plan del trimestre en curso · {nombreTrimestre(actual)}</SLabel>
       <PlanTrimestral K={actual} doc={planTrim[actual]} objetivos={objetivos} pesos={chispa.pesos} onGuardar={props.onGuardarPlanTrim}/>
     </div>
@@ -175,7 +190,8 @@ function Semanal(props){
       <RevisionSemanal key={W} W={W} P={P} revDoc={semanaLog[W]} planDoc={planLog[P]}
         planLog={planLog} semanaLog={semanaLog} registros={props.registros} mananaLog={props.mananaLog}
         todos={props.todos} pesos={props.chispa.pesos} onGuardar={props.onGuardarRevision} onTodo={props.onTodo}
-        planTrim={props.planTrim} objetivos={props.objetivos} relatoAnio={props.relatoAnio}/>
+        planTrim={props.planTrim} objetivos={props.objetivos} relatoAnio={props.relatoAnio}
+        centrosLog={props.centrosLog} onGuardarCentros={props.onGuardarCentros}/>
 
       {anteriores.length>0 && (
         <div style={{marginTop:28}}>

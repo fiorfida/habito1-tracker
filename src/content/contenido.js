@@ -175,6 +175,121 @@ export const SALIDAS_SEMANA = {
   reflexionPlaceholder: "¿Qué patrón ves? ¿Qué salida te cuesta y con quién?",
 };
 
+// ─── Hábito 2 · Autoexamen de centros (revisión trimestral) ────────────
+// Las claves (`id`, `v`) se guardan en Firestore (centros/{K}): no cambiarlas. Los textos sí.
+// Definiciones con palabras propias, a partir de Covey.
+export const FACTORES = [
+  { id:"seguridad", titulo:"Seguridad", definicion:"El sentido de valía, identidad y estabilidad emocional: el piso firme desde el que me paro.",
+    pregunta:"¿De qué depende hoy que me sienta bien conmigo mismo? ¿Qué me la mueve?" },
+  { id:"guia", titulo:"Guía", definicion:"La dirección en la vida: los criterios que de verdad uso para decidir, sobre todo cuando decido rápido.",
+    pregunta:"Cuando decido rápido, ¿qué pesa realmente? ¿Qué criterio implícito aparece?" },
+  { id:"sabiduria", titulo:"Sabiduría", definicion:"La perspectiva y el equilibrio: el lente con el que leo lo que pasa y cómo se relacionan las partes de mi vida.",
+    pregunta:"¿Con qué lente leo lo que pasa? ¿Cómo está el equilibrio entre mis roles?" },
+  { id:"poder", titulo:"Poder", definicion:"La capacidad de actuar: la fuerza y la energía para elegir y llevar adelante lo que decido.",
+    pregunta:"¿Qué limita mi capacidad de actuar? ¿Cómo está mi energía?" },
+];
+
+// "principios" es el centro deseado: no se marca como activo.
+export const CENTROS = [
+  { v:"conyuge",    t:"Cónyuge",     linea:"Mi ánimo y mi valía suben y bajan con cómo está la relación." },
+  { v:"familia",    t:"Familia",     linea:"Decido por lo que la familia espera o aprueba; su conflicto me desarma." },
+  { v:"dinero",     t:"Dinero",      linea:"La seguridad depende del patrimonio; lo económico define qué hago." },
+  { v:"trabajo",    t:"Trabajo",     linea:"Soy lo que produzco y cómo me ven en el trabajo; lo demás espera." },
+  { v:"posesiones", t:"Posesiones",  linea:"Lo que tengo (cosas, estatus, imagen) define cuánto valgo." },
+  { v:"placer",     t:"Placer",      linea:"Busco el disfrute o el alivio inmediato; me cuesta sostener el esfuerzo." },
+  { v:"amigos",     t:"Amigos",      linea:"Necesito pertenecer y ser aceptado; decido mirando qué van a pensar." },
+  { v:"enemigo",    t:"Enemigo",     linea:"Reacciono a alguien que me molesta o me hirió; esa persona me maneja." },
+  { v:"uno_mismo",  t:"Uno mismo",   linea:"Todo pasa por lo que me conviene a mí; mi perspectiva se achica." },
+  { v:"principios", t:"Principios",  linea:"Centro deseado: decido por principios que no cambian con las circunstancias.", deseado:true },
+];
+export const MAX_CENTROS_ACTIVOS = 3;
+export const MAX_DECISIONES = 2;
+
+export const CIERRE_DECISION = [
+  { v:"hecha",   t:"✅ Hecha" },
+  { v:"parcial", t:"◐ Parcial" },
+  { v:"no",      t:"✗ No" },
+];
+export const ESTADOS_DECISION = [
+  { v:"pendiente",  t:"Pendiente" },
+  { v:"en_curso",   t:"En curso" },
+  { v:"hecha",      t:"Hecha" },
+  { v:"descartada", t:"Descartada" },
+];
+
+export const CENTROS_TEXTOS = {
+  paso: "Centro",
+  intro: "¿Qué está en el centro de mi vida hoy? Arrancá rindiendo cuentas y terminá en 1 o 2 decisiones.",
+  cierreTitulo: "a) Cierre del trimestre anterior",
+  sinAnterior: "Primer examen: no hay decisiones previas.",
+  queCambio: "¿Qué cambió?",
+  factoresTitulo: "b) Los 4 factores",
+  respuesta: "Respuesta",
+  situacion: "Situación concreta (evidencia)",
+  anterior: "Examen anterior",
+  datosTitulo: "c) Datos del trimestre",
+  centrosTitulo: "d) Lectura de centros",
+  centrosAyuda: "Marcá hasta 3 centros activos hoy, cada uno con la situación concreta en que aparece.",
+  centrosMax: "Máximo 3 centros activos.",
+  anclaTitulo: "e) Principio ancla",
+  anclaAyuda: "¿Qué principio de tu misión contrarresta el centro que encontraste?",
+  conclusionTitulo: "f) Conclusión",
+  conclusionPlaceholder: "Mi centro hoy… / Hacia dónde me muevo…",
+  decisionesTitulo: "g) Decisiones",
+  decisionesAyuda: "Entre 1 y 2. Obligatorio para completar el paso.",
+  textoPlaceholder: "Qué voy a hacer",
+  comoSe: "¿Cómo sé que la cumplí?",
+  enMiCirculo: "Está dentro de mi círculo de influencia",
+  avisoTercera: "Elegí máximo 2. Más es repetir el sobrecompromiso.",
+  avisoCirculo: "Si no depende de vos, reformulala hacia lo que sí depende.",
+  avisoIncompleto: "El paso Centro necesita al menos 1 decisión con texto y \"¿Cómo sé que la cumplí?\".",
+  agregar: "+ Agregar decisión",
+  salidaTitulo: "🎯 Decisiones de centros",
+  semanaTitulo: "🎯 Decisiones del trimestre",
+  semanaNota: "Nota de la semana",
+  vencida: "vencida",
+  sinFecha: "sin fecha",
+  lineaBase: "Línea de base",
+};
+
+// Línea de base cargada una sola vez en centros/2026-Q4 (examen del 29/11/2026).
+export const LINEA_BASE_2026Q4 = {
+  trimestre: "2026-Q4",
+  fecha: "2026-11-29",
+  lineaBase: true,
+  cierreAnterior: [],
+  factores: {
+    seguridad: {
+      respuesta: "Mi valía sale de hacer bien lo que me toca y cumplir lo que me propongo, más que del resultado o del reconocimiento.",
+      situacion: "Si pierdo jugando bien, duermo tranquilo. Me afecta el ánimo, no la valía, estar mal con Flo o que otros no cumplan.",
+    },
+    guia: {
+      respuesta: "Explícita: principios (fidelidad a mí mismo, esfuerzo, servicio, elección). En el trabajo, implícita: estar a la altura y mantener mi imagen, garantizando con mi tiempo que las cosas salgan bien.",
+      situacion: "'Me la como doblada' (2/11); 'el fusible soy yo'.",
+    },
+    sabiduria: {
+      respuesta: "Lente de responsabilidad; resuelvo antes que aprender. El tiempo se inclina a Tecpetrol a costa de Facundo y Emprendedor.",
+      situacion: "Con Mati absorbía en lugar de actuar.",
+    },
+    poder: {
+      respuesta: "Limitado por energía: duermo poco, no entreno, como mal, scroll en la flojera. Llevo el timón cuando planifico.",
+      situacion: "Del 23 al 25/11, pico de trabajo: el sistema colapsó.",
+    },
+  },
+  centros: [
+    { centro:"trabajo", situacion:"Se activa en los picos: decido por las expectativas y el miedo a no estar a la altura ante mi jefe." },
+    { centro:"conyuge", situacion:"Sensibilidad de ánimo, no centro: cuidar la reactividad con poca energía." },
+  ],
+  principioAncla: "Hacerme cargo de lo que depende de mí",
+  conclusion: "En lo personal me guío por principios. En el trabajo, sobre todo en los picos, se activa un centro en el trabajo: decido por las expectativas ajenas y el miedo a no estar a la altura. Hacia dónde: transparencia (plantar bandera) y hacerme cargo de lo que depende de mí.",
+  decisiones: [
+    { id:"lb2026q4-1", texto:"Conversación de transparencia con mi jefe: mostrar mi carga real y acordar prioridades (si entra algo, qué baja).",
+      fecha:null, comoSeQueLaCumpli:"Salgo con 3 prioridades acordadas y un criterio para lo nuevo.", enMiCirculo:true, estado:"pendiente", historial:[] },
+    { id:"lb2026q4-2", texto:"Acuerdo de desempeño con Mati: resultados esperados, directrices, recursos, rendición de cuentas y consecuencias.",
+      fecha:null, comoSeQueLaCumpli:"Acuerdo conversado, con fecha de evaluación definida.", enMiCirculo:true, estado:"pendiente", historial:[] },
+  ],
+};
+
 export const PREGUNTAS_H1 = [
   { id:"p1", label:"H1 — Foco", pregunta:"¿Puse mi energía en lo que puedo controlar?",         ayuda:"SÍ = me enfoqué en mi Círculo de Influencia. NO = gasté energía en preocupaciones fuera de mi control." },
   { id:"p2", label:"H1 — Lenguaje",  pregunta:"¿Usé lenguaje proactivo durante el día?",             ayuda:"SÍ = evité 'tengo que', 'no puedo', 'me hizo'. NO = caí en lenguaje reactivo." },

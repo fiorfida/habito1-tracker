@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useMemo } from "react";
 import { C, card, inp, btnPrimario } from "../theme";
 import { SLabel } from "../components/ui";
 import { MISION, VISION_ALT, ROLES, PREGUNTAS_H1, PREGUNTA_H2, nombreRol } from "../content/contenido";
@@ -9,8 +9,12 @@ import { esV2, revisionCompleta } from "../lib/semanal";
 import { objetivosDelAnio } from "./ObjetivosAnio";
 import PlanTrimestral from "./PlanTrimestral";
 import CierreMensual from "../components/CierreMensual";
+import AutoexamenCentros, { ResumenDecisiones } from "../components/AutoexamenCentros";
+import { examenAnterior, examenInicial, examenCompleto, datosTrimestre } from "../lib/centros";
+import { CENTROS_TEXTOS } from "../content/contenido";
 
-const PASOS = ["Recolección", "Misión y visión", "Objetivos del trimestre", "Hábitos y objetivos anuales", "Planificación", "Salida"];
+const PASOS = ["Recolección", "Misión y visión", CENTROS_TEXTOS.paso, "Objetivos del trimestre", "Hábitos y objetivos anuales", "Planificación", "Salida"];
+const P_CENTRO = 3, P_ULTIMO = PASOS.length;
 const sub = { fontSize:12, color:C.textMuted, marginBottom:10 };
 const pregunta = { fontSize:14, fontWeight:500, color:C.textPrimary, margin:"12px 0 6px", lineHeight:1.5 };
 const area = { ...inp, resize:"vertical", fontSize:13, lineHeight:1.5 };
@@ -30,16 +34,28 @@ function Opciones({valor, opciones, onChange}){
 const CUMPLI = [{v:"si",t:"Cumplí",c:C.yes,bg:C.yesBg},{v:"parcial",t:"A medias",c:C.warn,bg:C.warnBg},{v:"no",t:"No cumplí",c:C.no,bg:C.noBg}];
 const COMO_VOY = [{v:"encamino",t:"Encaminado",c:C.yes,bg:C.yesBg},{v:"atrasado",t:"Atrasado",c:C.warn,bg:C.warnBg},{v:"cumplido",t:"Cumplido",c:C.celeste,bg:C.celestePale},{v:"riesgo",t:"En riesgo",c:C.no,bg:C.noBg}];
 
+// conCentro: el doc ya usa la numeración con el paso "Centro". Los anteriores guardaron
+// paso 3+ con la numeración vieja: se corren uno (en memoria; se guarda al navegar).
 function inicial(doc){
+  const d = doc?.v===2 ? doc : {};
+  const paso = !d.conCentro && d.paso>=P_CENTRO ? d.paso+1 : d.paso;
   return { v:2, estado:"borrador", paso:1, impresiones:"", mision:{corregir:"",priorizar:""}, vision:{cambio:"",acerca:""},
-    objetivos:{}, sinPlanNota:"", habitos:{nota:""}, anuales:{}, salida:{proximosPasos:""}, ...(doc?.v===2?doc:{}) };
+    objetivos:{}, sinPlanNota:"", habitos:{nota:""}, anuales:{}, salida:{proximosPasos:""}, ...d, ...(paso?{paso}:{}), conCentro:true };
 }
 
 export default function RevisionTrimestral(props){
-  const { K, doc, onGuardar } = props;
+  const { K, doc, onGuardar, centrosLog, onGuardarCentros, registros, mananaLog, planLog } = props;
   const [rev, setRev] = useState(()=>inicial(doc));
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [error, setError] = useState(null);
+  const hoy = todayBsAs();
+  const anterior = examenAnterior(K, centrosLog);
+  const [examen, setExamenRaw] = useState(()=>examenInicial(K, centrosLog?.[K], anterior, hoy));
+  const examenSucio = useRef(false);
+  const setExamen = (fn) => { examenSucio.current = true; setExamenRaw(fn); };
+  const datos = useMemo(()=>datosTrimestre(K, hoy, {registros, mananaLog, planLog}), [K, hoy, registros, mananaLog, planLog]);
+  const completoCentro = examenCompleto(examen);
   const paso = rev.paso || 1;
   const set = (c) => setRev(r=>({...r, ...c}));
   const setEn = (campo, c) => setRev(r=>({...r, [campo]:{...r[campo], ...c}}));
@@ -48,12 +64,19 @@ export default function RevisionTrimestral(props){
     setGuardando(true);
     const nuevo = {...rev, ...cambios, ts:todayBsAs()};
     setRev(nuevo);
-    const ok = await onGuardar(K, nuevo);
+    const pedidos = [onGuardar(K, nuevo)];
+    if (examenSucio.current) { examenSucio.current = false; pedidos.push(onGuardarCentros(K, {...examen, ts:todayBsAs()})); }
+    const ok = (await Promise.all(pedidos)).every(Boolean);
     setGuardando(false);
     return ok;
   };
-  const irA = async (n) => { setAviso(null); await guardar({paso:n}); window.scrollTo(0,0); };
-  const ctx = {...props, rev, set, setEn};
+  const irA = async (n) => { setAviso(null); setError(null); await guardar({paso:n}); window.scrollTo(0,0); };
+  const finalizar = async () => {
+    if (!completoCentro) { setAviso(null); setError(CENTROS_TEXTOS.avisoIncompleto); return; }
+    setError(null);
+    if (await guardar({estado:"completa"})) setAviso("✓ Revisión trimestral completa.");
+  };
+  const ctx = {...props, rev, set, setEn, examen};
 
   return (
     <div>
@@ -65,7 +88,7 @@ export default function RevisionTrimestral(props){
         <div style={{display:"flex",gap:4,marginTop:10}}>
           {PASOS.map((t,i)=>(
             <button key={i} onClick={()=>irA(i+1)} title={t} style={{flex:1,height:28,borderRadius:6,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:700,
-              background:i+1===paso?C.navy:i+1<paso?C.celestePale:C.surfaceAlt,color:i+1===paso?C.white:i+1<paso?C.navy:C.textMuted}}>{i+1}</button>
+              background:i+1===paso?C.navy:i+1<paso?C.celestePale:C.surfaceAlt,color:i+1===paso?C.white:i+1<paso?C.navy:C.textMuted}}>{i+1===P_CENTRO&&completoCentro?"3✓":i+1}</button>
           ))}
         </div>
         <details style={{marginTop:10}}>
@@ -78,16 +101,18 @@ export default function RevisionTrimestral(props){
 
       {paso===1 && <Recoleccion {...ctx}/>}
       {paso===2 && <MisionVision {...ctx}/>}
-      {paso===3 && <ObjetivosTrimestre {...ctx}/>}
-      {paso===4 && <HabitosAnuales {...ctx}/>}
-      {paso===5 && <PlanTrimestral K={trimestreSiguiente(K)} doc={props.planTrim[trimestreSiguiente(K)]} objetivos={props.objetivos} pesos={props.pesos} onGuardar={props.onGuardarPlan}/>}
-      {paso===6 && <Salida {...ctx}/>}
+      {paso===P_CENTRO && <AutoexamenCentros K={K} examen={examen} setExamen={setExamen} anterior={anterior} datos={datos}/>}
+      {paso===4 && <ObjetivosTrimestre {...ctx}/>}
+      {paso===5 && <HabitosAnuales {...ctx}/>}
+      {paso===6 && <PlanTrimestral K={trimestreSiguiente(K)} doc={props.planTrim[trimestreSiguiente(K)]} objetivos={props.objetivos} pesos={props.pesos} onGuardar={props.onGuardarPlan}/>}
+      {paso===P_ULTIMO && <Salida {...ctx}/>}
 
+      {error && <div style={{fontSize:13,color:C.no,margin:"8px 0"}}>{error}</div>}
       <div style={{display:"flex",gap:8,marginTop:16,flexWrap:"wrap"}}>
         {paso>1 && <button onClick={()=>irA(paso-1)} style={{...btnPrimario,flex:"1 1 120px",background:C.surfaceAlt,color:C.textSecond}}>← Anterior</button>}
-        {paso<6
+        {paso<P_ULTIMO
           ? <button onClick={()=>irA(paso+1)} style={{...btnPrimario,flex:"2 1 160px"}}>{guardando?"Guardando…":"Siguiente →"}</button>
-          : <button onClick={async()=>{ if(await guardar({estado:"completa"})) setAviso("✓ Revisión trimestral completa."); }} style={{...btnPrimario,flex:"2 1 160px",background:rev.estado==="completa"?C.yes:C.navy}}>
+          : <button onClick={finalizar} style={{...btnPrimario,flex:"2 1 160px",background:rev.estado==="completa"?C.yes:C.navy}}>
               {guardando?"Guardando…":rev.estado==="completa"?"✓ Guardar cambios":"Finalizar revisión trimestral"}</button>}
       </div>
       {aviso && <div style={{fontSize:12,color:C.yes,marginTop:8}}>{aviso}</div>}
@@ -262,7 +287,7 @@ function HabitosAnuales({K, rev, setEn, registros, mananaLog, objetivos}){
 }
 
 // ─── Salida ────────────────────────────────────────────────────────────
-function Salida({K, rev, setEn, planTrim, objetivos}){
+function Salida({K, rev, setEn, planTrim, objetivos, examen}){
   const objs = (planTrim[K]?.objetivos||[]).filter(o=>o.texto);
   const anuales = objetivosDelAnio(objetivos, partesTrimestre(K).anio);
   const cumpliendo = [
@@ -287,6 +312,7 @@ function Salida({K, rev, setEn, planTrim, objetivos}){
         <Lista titulo="Qué no (y por qué)" items={noCumpliendo} color={C.no}/>
       </div>
       {rev.sinPlanNota && <div style={card}><SLabel>Objetivos del trimestre (sin plan cargado)</SLabel><div style={{fontSize:13,color:C.textSecond,whiteSpace:"pre-line"}}>{rev.sinPlanNota}</div></div>}
+      <ResumenDecisiones examen={examen}/>
       <div style={card}>
         <SLabel>Próximos pasos exactos para llegar a fin de año</SLabel>
         <textarea value={rev.salida.proximosPasos} onChange={e=>setEn("salida",{proximosPasos:e.target.value})} rows={5} style={area}/>

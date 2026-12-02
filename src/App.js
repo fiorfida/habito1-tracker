@@ -10,7 +10,7 @@ import { HABITOS_SEGUIDOS, cumplimientoHabito } from "./lib/habitos";
 import { fraseDelDia } from "./lib/frases";
 import { semanaPlanDe, esV2, revisionCompleta } from "./lib/semanal";
 import { entradasSinSalida, habito2ParaGuardar } from "./lib/habito2";
-import { CHISPA_DEFAULT, aplicarContenido } from "./content/contenido";
+import { CHISPA_DEFAULT, aplicarContenido, LINEA_BASE_2026Q4 } from "./content/contenido";
 import {
   KEY_NOCHE, KEY_MANANA, KEY_SEMANA, KEY_TRIMESTRE, KEY_ANUAL,
   fbGet, fbSet, leerPendientes, escribirPendientes, descargarBackup, nuevoId,
@@ -48,6 +48,7 @@ export default function App() {
   const [contenidoCfg,setContenidoCfg]= useState(null); // config/contenido: misión y roles editados
   const [agenda,      setAgenda]      = useState(null); // config/agenda: trimestrales y semanal
   const [habitos,     setHabitos]     = useState({}); // habitos/{id} del plan anual
+  const [centrosLog,  setCentrosLog]  = useState({}); // centros/{AAAA-QN}: autoexamen de centros (Hábito 2)
   const [chispaCfg,   setChispaCfg]   = useState(null); // lo guardado en config/chispa (null = usar valores por defecto)
   const [, setReloj] = useState(0); // re-render cada minuto: habilita la Noche a las 19:00 y cambia de día a medianoche
 
@@ -91,7 +92,7 @@ export default function App() {
   // ── Load data when user logs in ──
   const loadFromFirebase = useCallback(async (uid) => {
     setSyncing(true);
-    const [r, m, s, t, a, cfg, pl, td, ob, pt, me, hb] = await Promise.all([
+    const [r, m, s, t, a, cfg, pl, td, ob, pt, me, hb, cn] = await Promise.all([
       fbGet(uid, "noche"),
       fbGet(uid, "manana"),
       fbGet(uid, "semana"),
@@ -104,8 +105,9 @@ export default function App() {
       fbGet(uid, "planTrimestral"),
       fbGet(uid, "mensual"),
       fbGet(uid, "habitos"),
+      fbGet(uid, "centros"),
     ]);
-    const fallidas = [["Noche",r],["Mañana",m],["Semanal",s],["Trimestral",t],["Anual",a],["Configuración",cfg],["Plan",pl],["Pendientes",td],["Objetivos",ob],["Plan trimestral",pt],["Mensual",me],["Hábitos",hb]]
+    const fallidas = [["Noche",r],["Mañana",m],["Semanal",s],["Trimestral",t],["Anual",a],["Configuración",cfg],["Plan",pl],["Pendientes",td],["Objetivos",ob],["Plan trimestral",pt],["Mensual",me],["Hábitos",hb],["Centros",cn]]
       .filter(([,v])=>v===null).map(([n])=>n);
     setErrorCarga(fallidas.length ? fallidas : null);
     if (r) { setRegistros(r); try { localStorage.setItem(KEY_NOCHE,  JSON.stringify(r)); } catch {} }
@@ -124,6 +126,13 @@ export default function App() {
     if (pt) setPlanTrim(pt);
     if (me) setMensualLog(me);
     if (hb) setHabitos(hb);
+    if (cn) {
+      // Línea de base del autoexamen de centros: se escribe una sola vez, solo si la lectura
+      // anduvo y el doc no existe (nunca pisa lo guardado). Si falla, se reintenta en la próxima carga.
+      const K0 = LINEA_BASE_2026Q4.trimestre;
+      if (!cn[K0]) fbSet(uid, "centros", K0, LINEA_BASE_2026Q4).catch(e => console.error("Línea de base de centros:", e));
+      setCentrosLog(cn[K0] ? cn : {...cn, [K0]:LINEA_BASE_2026Q4});
+    }
     setSyncing(false);
   }, []);
 
@@ -180,7 +189,7 @@ export default function App() {
   const subirDrive = async (lista) => {
     if (subiendo.current || !user) return;
     subiendo.current = true; setDriveEstado("subiendo");
-    const datos = { registros, mananaLog, semanaLog, planLog, mensualLog, trimestreLog, planTrim, anualLog, objetivos, habitos };
+    const datos = { registros, mananaLog, semanaLog, planLog, mensualLog, trimestreLog, planTrim, anualLog, objetivos, habitos, centrosLog };
     try {
       for (const u of lista) {
         const doc = armarDocumento(u, datos, todayBsAs(), user.displayName);
@@ -208,7 +217,7 @@ export default function App() {
     await subirDrive(lista);
     return true;
   };
-  const exportarPeriodo = (desde, hasta) => actualizarDrive(unidadesDelRango(desde, hasta, { registros, mananaLog, semanaLog, planLog, trimestreLog, anualLog }));
+  const exportarPeriodo = (desde, hasta) => actualizarDrive(unidadesDelRango(desde, hasta, { registros, mananaLog, semanaLog, planLog, trimestreLog, anualLog, centrosLog }));
 
   const handleReintentar = async () => {
     if (!user) return;
@@ -303,6 +312,11 @@ export default function App() {
   const handleGuardarTrimestral = async (K, data) => {
     setTrimestreLog(prev => { const next = {...prev, [K]:data}; try { localStorage.setItem(KEY_TRIMESTRE, JSON.stringify(next)); } catch {} return next; });
     return guardarNube("trimestre", K, data, `Revisión ${nombreTrimestre(K)}`);
+  };
+  // Autoexamen de centros: centros/{K}, separado de la revisión trimestral.
+  const handleGuardarCentros = async (K, data) => {
+    setCentrosLog(prev => ({...prev, [K]:data}));
+    return guardarNube("centros", K, data, `Autoexamen de centros ${nombreTrimestre(K)}`);
   };
   const handleGuardarPlanTrim = async (K, data) => {
     setPlanTrim(prev => ({...prev, [K]:data}));
@@ -515,7 +529,8 @@ export default function App() {
             ventanaM={ventanaM} mensualEstado={mensualEstado} mensualLog={mensualLog} frasesExtra={frasesExtra}
             onGuardarMensual={handleGuardarMensual} onGuardarFrases={handleGuardarFrases}
             ventanaT={ventanaT} ventanaA={ventanaA} trimestreLog={trimestreLog} planTrim={planTrim} objetivos={objetivos}
-            onGuardarTrimestral={handleGuardarTrimestral} onGuardarPlanTrim={handleGuardarPlanTrim} onGuardarObjetivo={handleGuardarObjetivo}
+            onGuardarTrimestral={handleGuardarTrimestral} onGuardarPlanTrim={handleGuardarPlanTrim}
+            centrosLog={centrosLog} onGuardarCentros={handleGuardarCentros} onGuardarObjetivo={handleGuardarObjetivo}
             chispa={chispa} onGuardarChispa={handleGuardarChispa}
             anualLog={anualLog} habitos={habitos} contenidoCfg={contenidoCfg} agenda={agenda} relatoAnio={relatoAnio}
             onGuardarAnual={handleGuardarAnual} onGuardarContenido={handleGuardarContenido} onGuardarAgenda={handleGuardarAgenda}

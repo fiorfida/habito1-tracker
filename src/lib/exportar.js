@@ -2,7 +2,8 @@
 // Unidades: "mes:AAAA-MM", "semana:P" (domingo de la semana planificada),
 // "trimestre:AAAA-QN", "anual:AAAA". Cada una se arma entera desde los datos.
 // Todo registro va de más reciente a más viejo; las agendas, en orden calendario.
-import { PREGUNTAS_H1, PREGUNTA_H2, ROLES, nombreRol } from "../content/contenido";
+import { PREGUNTAS_H1, PREGUNTA_H2, ROLES, nombreRol, FACTORES, CENTROS, CIERRE_DECISION, ESTADOS_DECISION } from "../content/contenido";
+import { examenAnterior } from "./centros";
 import { finDefinido, fraseFin, textoCumplido } from "./fin";
 import { formatDate, dayOfWeek, addDays, dateRange } from "./fechas";
 import { rangoMes, nombreMes, partesTrimestre, nombreTrimestre, trimestreSiguiente, semanasDelTrimestre, MESES } from "./periodos";
@@ -20,7 +21,7 @@ export function unidadesDe(col, id, data) {
     case "semana": return [`semana:${addDays(id, 7)}`];
     case "plan": return [`semana:${id}`];
     case "mensual": return [`mes:${id}`];
-    case "trimestre": return [`trimestre:${id}`];
+    case "trimestre": case "centros": return [`trimestre:${id}`];
     case "planTrimestral": return [`trimestre:${trimestreAnterior(id)}`];
     case "anual": return [`anual:${id}`];
     case "objetivos": return data?.anio ? [`anual:${data.anio}`, `anual:${data.anio - 1}`] : [];
@@ -36,7 +37,7 @@ export function unidadesDelRango(desde, hasta, d) {
   if (primer) dateRange(desde < primer ? primer : desde, hasta).forEach(f => u.add(`mes:${f.slice(0, 7)}`));
   Object.keys(d.semanaLog).forEach(W => { const P = addDays(W, 7); if (P >= desde && P <= hasta) u.add(`semana:${P}`); });
   Object.keys(d.planLog).forEach(P => { if (P >= desde && P <= hasta) u.add(`semana:${P}`); });
-  Object.keys(d.trimestreLog).filter(K => d.trimestreLog[K]?.v === 2).forEach(K => { const p = partesTrimestre(K); if (p.fin >= desde && p.inicio <= hasta) u.add(`trimestre:${K}`); });
+  Object.keys(d.trimestreLog).filter(K => d.trimestreLog[K]?.v === 2).concat(Object.keys(d.centrosLog || {})).forEach(K => { const p = partesTrimestre(K); if (p.fin >= desde && p.inicio <= hasta) u.add(`trimestre:${K}`); });
   Object.keys(d.anualLog).filter(Y => d.anualLog[Y]?.v === 2).forEach(Y => { if (`${Y}-12-31` >= desde && `${Y}-01-01` <= hasta) u.add(`anual:${Y}`); });
   return [...u];
 }
@@ -179,29 +180,32 @@ function docSemana(P, d, autor) {
 }
 
 // ─── 3. Trimestre: revisión + plan del siguiente ───────────────────────
+// Sin revisión en el tracker (p. ej. el T4, que va con la anual) se exporta igual si hay autoexamen de centros.
 function docTrimestre(K, d, hoy, autor) {
-  const rev = d.trimestreLog[K];
-  if (!rev || rev.v !== 2) return null;
+  const conRev = d.trimestreLog[K]?.v === 2, ex = d.centrosLog?.[K];
+  if (!conRev && !ex) return null;
+  const rev = conRev ? d.trimestreLog[K] : {};
   const { inicio, fin, anio, q } = partesTrimestre(K);
   const e = estadisticasRango(inicio, fin, hoy, d);
   let html = encabezado(`REVISIÓN TRIMESTRAL ${nombreTrimestre(K).toUpperCase()}`, autor);
-  html += p(`Período: ${formatDate(inicio)} al ${formatDate(fin)} · estado: ${rev.estado === "completa" ? "completa" : "en curso"}`);
+  html += p(`Período: ${formatDate(inicio)} al ${formatDate(fin)} · estado: ${!conRev ? "sin revisión en el tracker" : rev.estado === "completa" ? "completa" : "en curso"}`);
   html += h2("RECOLECCIÓN") + lista([
     `Consistencia Noche ${e.consistencia ?? "—"}% (${e.noches} de ${e.diasNoche} días) · Score ${e.score ?? "—"}% · Mañanas ${e.mananas}`,
     `Por pregunta: ${[...PREGUNTAS_H1, PREGUNTA_H2].map((x, i) => `${x.label.replace(/^H\d — /, "")} ${e.porPregunta[i] ?? "—"}%`).join(" · ")}`,
     `Hábitos: ${e.habitos.map(h => `${h.nombre} ${h.pct ?? "—"}%`).join(" · ")}`,
   ]);
-  html += h2("MISIÓN Y VISIÓN") + lista([
+  if (ex) html += seccionCentros(K, ex, d.centrosLog);
+  if (conRev) html += h2("MISIÓN Y VISIÓN") + lista([
     rev.mision?.corregir && `Misión, qué corregir: ${rev.mision.corregir}`, rev.mision?.priorizar && `Misión, qué no estoy priorizando: ${rev.mision.priorizar}`,
     rev.vision?.cambio && `Visión, qué cambió: ${rev.vision.cambio}`, rev.vision?.acerca && `Visión, qué no me acerca: ${rev.vision.acerca}`,
   ]);
   const objs = (d.planTrim[K]?.objetivos || []).filter(o => o.texto);
-  html += h2("OBJETIVOS DEL TRIMESTRE") + (objs.length
+  if (conRev) html += h2("OBJETIVOS DEL TRIMESTRE") + (objs.length
     ? lista(objs.map(o => `${nombreRol(o.rol)}: ${o.texto} → ${({ si: "Cumplí", parcial: "A medias", no: "No cumplí" })[rev.objetivos?.[o.id]?.estado] || "sin evaluar"}${rev.objetivos?.[o.id]?.porque ? ` — ${rev.objetivos[o.id].porque}` : ""}`))
     : p(rev.sinPlanNota || "Sin plan cargado en el tracker."));
   if (rev.habitos?.nota) html += h2("HÁBITOS") + p(rev.habitos.nota);
   const anuales = Object.entries(d.objetivos || {}).map(([id, o]) => ({ id, ...o })).filter(o => o.anio === anio && !o.archivado);
-  if (anuales.length) html += h2(`OBJETIVOS ${anio} · ¿CÓMO VOY?`) + lista(anuales.map(o => `${nombreRol(o.rol)}: ${o.titulo} → ${({ encamino: "Encaminado", atrasado: "Atrasado", cumplido: "Cumplido", riesgo: "En riesgo" })[rev.anuales?.[o.id]?.estado] || "sin evaluar"}${rev.anuales?.[o.id]?.nota ? ` — ${rev.anuales[o.id].nota}` : ""}`));
+  if (conRev && anuales.length) html += h2(`OBJETIVOS ${anio} · ¿CÓMO VOY?`) + lista(anuales.map(o => `${nombreRol(o.rol)}: ${o.titulo} → ${({ encamino: "Encaminado", atrasado: "Atrasado", cumplido: "Cumplido", riesgo: "En riesgo" })[rev.anuales?.[o.id]?.estado] || "sin evaluar"}${rev.anuales?.[o.id]?.nota ? ` — ${rev.anuales[o.id].nota}` : ""}`));
   if (rev.impresiones) html += h2("IMPRESIONES") + p(rev.impresiones);
   if (rev.salida?.proximosPasos) html += h2("PRÓXIMOS PASOS PARA LLEGAR A FIN DE AÑO") + p(rev.salida.proximosPasos);
   const S = trimestreSiguiente(K), plan = d.planTrim[S];
@@ -212,6 +216,27 @@ function docTrimestre(K, d, hoy, autor) {
     if (plan.prioridad) html += p(`Prioridad: ${plan.prioridad}`);
   }
   return { nombre: `${anio}-T${q} · Revisión trimestral ${nombreTrimestre(K)}`, html: envolver(html) };
+}
+
+// Autoexamen de centros (centros/{K}).
+function seccionCentros(K, ex, centrosLog) {
+  const ant = examenAnterior(K, centrosLog);
+  const t = (xs, v) => xs.find(x => x.v === v)?.t || "sin evaluar";
+  let html = h2("AUTOEXAMEN DE CENTROS") + p(`Fecha: ${ex.fecha ? formatDate(ex.fecha) : "—"}${ex.lineaBase ? " · línea de base" : ""}`);
+  if ((ex.cierreAnterior || []).length) html += h3(`Cierre de las decisiones de ${nombreTrimestre(ant?.K || K)}`) + lista(ex.cierreAnterior.map(c => {
+    const dec = (ant?.doc?.decisiones || []).find(x => x.id === c.decisionId);
+    return `${dec?.texto || "—"} → ${t(CIERRE_DECISION, c.estado)}${c.queCambio ? ` — ${c.queCambio}` : ""}`;
+  }));
+  html += h3("Los 4 factores") + lista(FACTORES.map(f => {
+    const v = ex.factores?.[f.id] || {};
+    return (v.respuesta || v.situacion) && `${f.titulo}: ${v.respuesta || "—"}${v.situacion ? ` · Situación: ${v.situacion}` : ""}`;
+  }));
+  html += h3("Centros activos") + lista((ex.centros || []).map(c => `${CENTROS.find(x => x.v === c.centro)?.t || c.centro}${c.situacion ? `: ${c.situacion}` : ""}`));
+  if (ex.principioAncla) html += p(`Principio ancla: ${ex.principioAncla}`);
+  if (ex.conclusion) html += h3("Conclusión") + p(ex.conclusion);
+  html += h3("Decisiones") + lista((ex.decisiones || []).filter(x => x.texto).map(x =>
+    `${x.texto} · cómo sé que la cumplí: ${x.comoSeQueLaCumpli || "—"} · fecha: ${x.fecha ? formatDate(x.fecha) : "sin fecha"}${x.enMiCirculo === false ? " · fuera de mi círculo" : ""} · estado: ${t(ESTADOS_DECISION, x.estado)}${(x.historial || []).length ? ` · historial: ${[...x.historial].reverse().map(h => `sem ${formatDate(h.semana).slice(0, 5)} ${t(ESTADOS_DECISION, h.estado)}${h.nota ? ` (${h.nota})` : ""}`).join("; ")}` : ""}`));
+  return html;
 }
 
 // ─── 4. Año: las 5 partes ──────────────────────────────────────────────
