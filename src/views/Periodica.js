@@ -5,6 +5,8 @@ import { formatDate, addDays, todayBsAs } from "../lib/fechas";
 import { trimestreDe, nombreTrimestre, nombreMes } from "../lib/periodos";
 import { ChispaResumen, ChispaVista } from "../components/Chispa";
 import SemanaResumen from "../components/SemanaResumen";
+import { programacionPendiente } from "../lib/semanal";
+import { PROGRAMACION } from "../content/contenido";
 import RevisionSemanal from "./RevisionSemanal";
 import RevisionTrimestral from "./RevisionTrimestral";
 import PlanTrimestral from "./PlanTrimestral";
@@ -187,10 +189,16 @@ function Semanal(props){
         <div style={{fontSize:13,fontWeight:600,color:b.color}}>{b.t}</div>
         <div style={{fontSize:12,color:C.textMuted,marginTop:2}}>{(props.agenda?.semanal?.dia??6)===0?"Domingos":"Sábados"} {props.agenda?.semanal?.hora||"9:30"} · objetivo con el hábito consolidado: 30 a 60 min</div>
       </div>
+      {programacionPendiente(semanaLog[W], planLog[P]) && (
+        <div style={{...card, background:C.warnBg, border:`1px solid ${C.warn}`, marginBottom:16, fontSize:13, fontWeight:600, color:C.warn}}>
+          {PROGRAMACION.pendiente}
+          <div style={{fontSize:12,fontWeight:400,color:C.textSecond,marginTop:4}}>Cuando esté hecho, marcalo en Sí en el paso 5 (Programación).</div>
+        </div>
+      )}
 
       <RevisionSemanal key={W} W={W} P={P} revDoc={semanaLog[W]} planDoc={planLog[P]}
-        planLog={planLog} semanaLog={semanaLog} registros={props.registros} mananaLog={props.mananaLog}
-        todos={props.todos} pesos={props.chispa.pesos} onGuardar={props.onGuardarRevision} onTodo={props.onTodo}
+        registros={props.registros} mananaLog={props.mananaLog}
+        todos={props.todos} onGuardar={props.onGuardarRevision}
         planTrim={props.planTrim} objetivos={props.objetivos} relatoAnio={props.relatoAnio}
         centrosLog={props.centrosLog} onGuardarCentros={props.onGuardarCentros}/>
 

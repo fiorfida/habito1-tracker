@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { C, card, inp } from "../theme";
 import { PREGUNTA_H2 } from "../content/contenido";
 import { addDays, dayOfWeek, formatDate, getWeekStart } from "../lib/fechas";
+import { copiar } from "../lib/portapapeles";
 import { analizarPeriodo, estadoDe, exportarMarkdown, rangoPeriodo, ESTADO_TEXTO, SENALES } from "../lib/proactividad";
 
 // Color + ícono por estado (el ícono evita depender solo del color).
@@ -337,13 +338,6 @@ function DetalleDia({ fecha, setFecha, registros, mananaLog, hoy, onCerrar }){
 }
 
 // ─── Exportar ──────────────────────────────────────────────────────────
-async function copiar(texto){
-  try { await navigator.clipboard.writeText(texto); return true; } catch {}
-  try {
-    const t = document.createElement("textarea"); t.value = texto; t.style.position = "fixed"; t.style.opacity = "0";
-    document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); return ok;
-  } catch { return false; }
-}
 function descargar(texto, nombre){
   const url = URL.createObjectURL(new Blob([texto], { type:"text/markdown;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = nombre;

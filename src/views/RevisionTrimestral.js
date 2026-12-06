@@ -5,7 +5,7 @@ import { MISION, VISION_ALT, ROLES, PREGUNTAS_H1, PREGUNTA_H2, nombreRol } from 
 import { formatDate, todayBsAs } from "../lib/fechas";
 import { partesTrimestre, nombreTrimestre, trimestreSiguiente, semanasDelTrimestre } from "../lib/periodos";
 import { estadisticasRango, ajustesRango } from "../lib/estadisticas";
-import { esV2, revisionCompleta } from "../lib/semanal";
+import { esV2, revisionCompleta, etiquetaControl } from "../lib/semanal";
 import { objetivosDelAnio } from "./ObjetivosAnio";
 import PlanTrimestral from "./PlanTrimestral";
 import CierreMensual from "../components/CierreMensual";
@@ -192,7 +192,8 @@ function Recoleccion({K, registros, mananaLog, semanaLog, mensualLog}){
           {reflexiones.length===0 ? <Pendiente>Sin revisiones semanales en el formato nuevo en este trimestre.</Pendiente> : reflexiones.map(({w,r})=>(
             <div key={w} style={{fontSize:12,color:C.textSecond,padding:"4px 0",borderBottom:`1px solid ${C.border}`}}>
               <strong>{formatDate(w)}</strong>{r.intencion&&` · Intención: ${r.intencion}`}
-              {(r.preocupaciones||[]).length>0 && <div style={{color:C.textMuted}}>Preocupaciones: {r.preocupaciones.map(x=>x.texto).join(" · ")}</div>}
+              {r.valores && <div>Valores y misión: {r.valores}</div>}
+              {(r.preocupaciones||[]).length>0 && <div style={{color:C.textMuted}}>Preocupaciones: {r.preocupaciones.map(x=>`${x.texto} (${etiquetaControl(x)})`).join(" · ")}</div>}
             </div>
           ))}
         </div>

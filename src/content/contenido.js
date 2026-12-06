@@ -341,6 +341,32 @@ export const PREGUNTAS_SEMANA = [
   { id:"s3", pregunta:"¿Qué quiero hacer diferente la semana que viene?",                   placeholder:"Ej: Bloquear el miércoles para avanzar con Riglos." },
 ];
 
+// Revisión semanal (formato 3): solo reflexión. La planificación vive en ClickUp + Google Calendar.
+export const SEMANA_TEXTOS = {
+  valoresTitulo: "Reflexión de la semana anterior",
+  valoresPregunta: "¿Hasta qué punto mi semana tradujo mis valores y mi misión? ¿Qué aprendí?",
+  valoresPlaceholder: "Cualitativo: sin números (el % de metas cumplidas sale de ClickUp).",
+};
+// Círculo de influencia: semana/{W}.reflexion.preocupaciones[].nivel.
+// Las semanas viejas guardaban control: true | false | null (se mapea al leer, sin reescribir).
+export const NIVELES_CONTROL = [
+  { v:"directo",   t:"Control directo" },
+  { v:"indirecto", t:"Control indirecto" },
+  { v:"sin",       t:"Sin control" },
+];
+export const CONTROL_ANTERIOR = "En mi control (formato anterior)";
+export const PROGRAMACION = {
+  pregunta: "¿Ya cargué mis metas en ClickUp y bloqueé el tiempo en mi Google Calendar?",
+  pendiente: "⚠ Pendiente: cargar las metas de la semana en ClickUp y bloquear el tiempo en Google Calendar",
+};
+// Afilar la sierra (Hábito 7): plan/{P}.sierra = { fisica, mental, social, espiritual }, una meta opcional cada una.
+export const SIERRA = [
+  { v:"fisica",     t:"Física" },
+  { v:"mental",     t:"Mental" },
+  { v:"social",     t:"Social/emocional" },
+  { v:"espiritual", t:"Espiritual" },
+];
+
 
 
 // ─── Contenido editable (revisión anual) ───────────────────────────────

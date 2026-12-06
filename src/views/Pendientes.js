@@ -13,7 +13,7 @@ const ESTADOS = {
 };
 const btnLink = { background:"none", border:"none", color:C.celeste, fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit", padding:0 };
 
-// To Do's: se anotan cuando aparecen y llegan solos al paso 5 de la semanal.
+// To Do's: se anotan cuando aparecen y llegan solos al paso 4 de la semanal (Roles).
 export default function Pendientes({todos, onAgregar, onTodo}){
   const [texto, setTexto] = useState("");
   const [rol, setRol] = useState("1");
@@ -59,7 +59,7 @@ export default function Pendientes({todos, onAgregar, onTodo}){
           <button onClick={agregar} style={{...btnPrimario,width:"auto",padding:"10px 18px",fontSize:13}}>Agregar</button>
         </div>
         {error && <div style={{fontSize:12,color:C.no,marginTop:6}}>{error}</div>}
-        <div style={{fontSize:12,color:C.textMuted,marginTop:8}}>Aparecen en el paso 5 de la revisión semanal, dentro de su rol.</div>
+        <div style={{fontSize:12,color:C.textMuted,marginTop:8}}>Aparecen en el paso 4 de la revisión semanal (Roles), dentro de su rol.</div>
       </div>
 
       {activos.length===0 ? (

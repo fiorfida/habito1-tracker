@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { C, card, inp, btnPrimario } from "../theme";
 import { SLabel } from "../components/ui";
-import { ROLES_TODOS } from "../content/contenido";
 import { formatDate, dateRange, addDays, todayBsAs } from "../lib/fechas";
 import { rangoMes, nombreMes, mesSiguiente } from "../lib/periodos";
 import { estadisticasRango } from "../lib/estadisticas";
-import { tiempoPorRol, esV2, hs } from "../lib/semanal";
+import { esV2, resumenNiveles } from "../lib/semanal";
 import { FRASES_REACTIVAS, notasDelRango, auditarLenguaje } from "../lib/lenguaje";
 
 const PASOS = ["Resumen del mes", "Auditoría de lenguaje", "De TENER a SER", "Cualidad a cultivar"];
@@ -20,23 +19,19 @@ function inicial(doc){
     tenerASer:[{tener:"",ser:""},{tener:"",ser:""},{tener:"",ser:""}], cualidad:"", ...(doc||{}) };
 }
 
-// Semanas (domingo) cuyo sábado cae en el mes: sus planes forman el tiempo por rol del mes.
+// Semanas (domingo) cuyo sábado cae en el mes.
 const semanasDelMes = (mesKey, inicio, fin) =>
   dateRange(addDays(inicio, -6), fin).filter(d => new Date(d+"T12:00:00").getDay()===0 && addDays(d,6).slice(0,7)===mesKey);
 
-export function resumenDelMes(mesKey, {registros, mananaLog, semanaLog, planLog}){
+export function resumenDelMes(mesKey, {registros, mananaLog, semanaLog}){
   const { inicio, fin } = rangoMes(mesKey);
   const e = estadisticasRango(inicio, fin, todayBsAs(), {registros, mananaLog});
   const semanas = semanasDelMes(mesKey, inicio, fin);
-  const min = {};
-  semanas.forEach(P => tiempoPorRol(planLog[P]?.items||[], planLog[P]?.agendadoPorRol).forEach(x => { min[x.rol.num] = (min[x.rol.num]||0) + x.min; }));
-  const total = Object.values(min).reduce((a,b)=>a+b,0);
   // Reflexiones de las semanas revisadas que terminan en el mes.
   const reflexiones = [...semanas].reverse().filter(W=>esV2(semanaLog[W])).map(W=>({W, r:semanaLog[W].reflexion||{}}));
   const preocupaciones = reflexiones.flatMap(x=>x.r.preocupaciones||[]);
-  return { inicio, fin, e, total,
-    porRol: ROLES_TODOS.filter(r=>!r.archivado||min[r.num]).map(r=>({rol:r, min:min[r.num]||0, pct: total?Math.round((min[r.num]||0)/total*100):0})),
-    reflexiones, enControl: preocupaciones.filter(p=>p.control===true).length, preocupaciones: preocupaciones.length };
+  return { inicio, fin, e,
+    reflexiones, niveles: resumenNiveles(preocupaciones) };
 }
 
 export default function RevisionMensual(props){
@@ -57,7 +52,7 @@ export default function RevisionMensual(props){
   const guardar = async (cambios={}) => {
     setGuardando(true);
     const foto = { consistencia:res.e.consistencia, score:res.e.score, compromisos:res.e.compromisos, tareasClave:res.e.tareasClave,
-      habitos:res.e.habitos.map(h=>({id:h.id, nombre:h.nombre, pct:h.pct})), porRol:res.porRol.map(x=>({rol:x.rol.num, min:x.min, pct:x.pct})),
+      habitos:res.e.habitos.map(h=>({id:h.id, nombre:h.nombre, pct:h.pct})),
       frases:auditoria.map(a=>({frase:a.frase, cantidad:a.cantidad})) };
     const nuevo = {...rev, ...cambios, resumen:foto, ts:todayBsAs()};
     if (!nuevo.auditoria.frase && auditoria[0]) nuevo.auditoria = {...nuevo.auditoria, frase:auditoria[0].frase};
@@ -147,23 +142,15 @@ function Resumen({res}){
           <span>Tareas clave: <strong>{cumpl(e.tareasClave)}</strong></span>
         </div>
       </div>
-      <div className="grid-2">
-        <div style={card}>
-          <SLabel>% de tiempo por rol</SLabel>
-          {res.total===0 ? <Pendiente>Sin planes semanales en el mes.</Pendiente> : res.porRol.map(x=>(
-            <div key={x.rol.num} style={{marginBottom:6}}>
-              <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:C.textSecond,marginBottom:2}}><span>{x.rol.num} · {x.rol.nombre}</span><span>{hs(x.min)} h · {x.pct}%</span></div>
-              <div style={{height:6,background:C.surfaceAlt,borderRadius:3}}><div style={{height:"100%",width:x.pct+"%",background:C.celeste,borderRadius:3}}/></div>
-            </div>
-          ))}
-        </div>
+      <div>
         <div style={card}>
           <SLabel>Semanales del mes</SLabel>
           {res.reflexiones.length===0 ? <Pendiente>Sin revisiones semanales en el formato nuevo para este mes.</Pendiente> : <>
-            {res.preocupaciones>0 && <div style={{fontSize:12,color:C.textSecond,marginBottom:6}}>Preocupaciones: {res.preocupaciones}, de las cuales {res.enControl} en mi control.</div>}
+            {res.niveles.total>0 && <div style={{fontSize:12,color:C.textSecond,marginBottom:6}}>Preocupaciones: {res.niveles.total} · {res.niveles.texto}</div>}
             {res.reflexiones.map(({W,r})=>(
               <div key={W} style={{fontSize:12,color:C.textSecond,padding:"4px 0",borderTop:`1px solid ${C.border}`}}>
                 <strong>Semana del {formatDate(W)}</strong>{r.intencion&&` · Intención: ${r.intencion}`}
+                {r.valores && <div>Valores y misión: {r.valores}</div>}
               </div>
             ))}
           </>}

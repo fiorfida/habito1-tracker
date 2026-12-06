@@ -5,11 +5,10 @@ import SemanaResumen from "../components/SemanaResumen";
 import CierreMensual from "../components/CierreMensual";
 import DiaCard from "../components/DiaCard";
 import { ResumenTrimestral, ResumenAnual } from "../components/RevisionesResumen";
-import { PREGUNTAS_H1, PREGUNTA_H2, ROLES_TODOS } from "../content/contenido";
+import { PREGUNTAS_H1, PREGUNTA_H2 } from "../content/contenido";
 import { formatDate, dayOfWeek, addDays, getWeekStart, dateRange } from "../lib/fechas";
 import { rangoMes, nombreMes, mesSiguiente, mesAnterior, trimestreDe, partesTrimestre, nombreTrimestre, trimestreSiguiente } from "../lib/periodos";
 import { estadisticasRango } from "../lib/estadisticas";
-import { tiempoPorRol, hs } from "../lib/semanal";
 import { entradasRango } from "../lib/linea";
 import { rolesPriorizados } from "../lib/fin";
 
@@ -50,11 +49,6 @@ export default function Resumen(props){
   const p = x => x===null?"—":`${x}%`;
   const cumpl = c => c.cargados ? `${c.si} sí · ${c.parcial} parcial de ${c.cargados}` : "Sin cargar";
 
-  // % de tiempo por rol: planes semanales cuyo sábado cae en el período.
-  const min = {};
-  Object.entries(planLog||{}).filter(([P])=>{ const s=addDays(P,6); return s>=desde && s<=hasta; })
-    .forEach(([,pl])=>tiempoPorRol(pl.items||[], pl.agendadoPorRol).forEach(x=>{ min[x.rol.num]=(min[x.rol.num]||0)+x.min; }));
-  const total = Object.values(min).reduce((a,b)=>a+b,0);
   const fin = hasta<today?hasta:today;
   const dias = desdeCalculo>fin ? [] : dateRange(desdeCalculo, fin).reverse();
 
@@ -107,7 +101,7 @@ export default function Resumen(props){
           </div>
         </div>
 
-        <div className="grid-2">
+        <div>
           <div style={card}>
             <SLabel>Por pregunta</SLabel>
             {[...PREGUNTAS_H1, PREGUNTA_H2].map((q,i)=>{ const v=e.porPregunta[i]; return (
@@ -118,16 +112,6 @@ export default function Resumen(props){
                 <div style={{height:8,background:C.surfaceAlt,borderRadius:4}}><div style={{height:"100%",width:(v||0)+"%",background:i===3?C.celeste:scoreColor(v||0),borderRadius:4}}/></div>
               </div>
             ); })}
-          </div>
-          <div style={card}>
-            <SLabel>% de tiempo por rol</SLabel>
-            {total===0 ? <div style={{fontSize:12,color:C.textMuted,fontStyle:"italic"}}>Sin planes semanales en el período.</div> :
-              ROLES_TODOS.filter(r=>min[r.num]).map(r=>{ const pct=Math.round(min[r.num]/total*100); return (
-                <div key={r.num} style={{marginBottom:6}}>
-                  <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:C.textSecond,marginBottom:2}}><span>{r.num} · {r.nombre}</span><span>{hs(min[r.num])} h · {pct}%</span></div>
-                  <div style={{height:6,background:C.surfaceAlt,borderRadius:3}}><div style={{height:"100%",width:pct+"%",background:C.celeste,borderRadius:3}}/></div>
-                </div>
-              ); })}
           </div>
         </div>
 

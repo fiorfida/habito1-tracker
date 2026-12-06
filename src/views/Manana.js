@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { C, card, inp, btnPrimario } from "../theme";
-import { SLabel, MetasRolLista, SalidaChip } from "../components/ui";
+import { SLabel, SalidaChip } from "../components/ui";
 import { MISION, VISION_ALT, ROLES, PRINCIPIOS, nombreRol, AFIRMACION, ENSAYO, SALIDAS } from "../content/contenido";
 import { finDefinido, partesFin, fraseFin } from "../lib/fin";
 import MisionFamiliar from "../components/MisionFamiliar";
 import { formatDate } from "../lib/fechas";
-import { itemsActivos, hs } from "../lib/semanal";
+import { itemsActivos } from "../lib/semanal";
 
 const PASOS = ["Misión", "Visión", "Adaptación diaria", "Anticipación proactiva"];
 const PREG_MISION = "¿Me siento tranquilo y contento de usar estas ideas como guía para mis decisiones hoy? ¿Sería feliz si lograra todo lo enunciado?";
@@ -58,7 +58,7 @@ export default function Manana({today, doc, plan, mananaLog, frase, onGuardar, e
     await guardar({}, true);
   };
 
-  // Lo previsto para hoy según el plan semanal, con la adaptación del día.
+  // Semanas viejas con plan en el tracker: sus bloques de hoy siguen como candidatos para el fin.
   const delPlan = plan ? itemsActivos(plan.items||[]).filter(i=>i.dia===today).sort((a,b)=>(a.hora||"99").localeCompare(b.hora||"99")) : [];
   const vigentes = delPlan.filter(i=>!m.quitados.includes(i.id));
   const candidatas = [...vigentes.map(i=>({id:i.id, texto:i.titulo})), ...m.agregados.map((t,k)=>({id:`a${k}`, texto:t}))];
@@ -147,7 +147,7 @@ export default function Manana({today, doc, plan, mananaLog, frase, onGuardar, e
       )}
       {paso===2 && <MisRoles/>}
 
-      {paso===3 && <Adaptacion today={today} plan={plan} m={m} set={set} delPlan={delPlan} candidatas={candidatas} onGuardarFin={c=>guardar(c,false)}/>}
+      {paso===3 && <Adaptacion m={m} set={set} candidatas={candidatas} onGuardarFin={c=>guardar(c,false)}/>}
 
       {paso===4 && (
         <>
@@ -189,54 +189,10 @@ export default function Manana({today, doc, plan, mananaLog, frase, onGuardar, e
   );
 }
 
-function Adaptacion({today, plan, m, set, delPlan, candidatas, onGuardarFin}){
-  const [nuevo, setNuevo] = useState("");
-  const agregar = () => { if(!nuevo.trim()) return; set({agregados:[...m.agregados, nuevo.trim()]}); setNuevo(""); };
-
+// Los bloques del día viven en Google Calendar / ClickUp: la mañana ya no muestra el plan semanal.
+function Adaptacion({m, set, candidatas, onGuardarFin}){
   return (
     <>
-      <div style={card}>
-        <SLabel>Lo previsto para hoy · {formatDate(today)}</SLabel>
-        {!plan ? (
-          <div style={{fontSize:13,color:C.textMuted,fontStyle:"italic"}}>No hay plan semanal para esta semana. Podés agregar lo de hoy acá abajo.</div>
-        ) : delPlan.length===0 ? (
-          <div style={{fontSize:13,color:C.textMuted,fontStyle:"italic"}}>El plan semanal no tiene bloques para hoy.</div>
-        ) : delPlan.map(i=>{
-          const quitado = m.quitados.includes(i.id);
-          return (
-            <div key={i.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",padding:"6px 0",borderBottom:`1px solid ${C.border}`,opacity:quitado?0.5:1}}>
-              <span style={{fontSize:13,color:C.textPrimary,textDecoration:quitado?"line-through":"none"}}>{i.hora?`${i.hora} · `:""}{i.titulo} · {hs(i.minutos)} h</span>
-              {m.cambio && <button onClick={()=>set({quitados:quitado?m.quitados.filter(x=>x!==i.id):[...m.quitados,i.id]})} style={{...btnLink,fontSize:12,color:quitado?C.celeste:C.textMuted}}>{quitado?"Recuperar":"Quitar hoy"}</button>}
-            </div>
-          );
-        })}
-        {m.agregados.map((t,k)=>(
-          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"6px 0",borderBottom:`1px solid ${C.border}`}}>
-            <span style={{fontSize:13,color:C.textPrimary}}>+ {t}</span>
-            <button onClick={()=>set({agregados:m.agregados.filter((_,j)=>j!==k)})} style={{...btnLink,fontSize:12,color:C.textMuted}}>Quitar</button>
-          </div>
-        ))}
-        {plan?.metas && (
-          <details style={{marginTop:10}}>
-            <summary style={{fontSize:12,color:C.celeste,cursor:"pointer",fontWeight:600}}>Metas de la semana por rol</summary>
-            <div style={{marginTop:8}}><MetasRolLista metas={plan.metas}/></div>
-          </details>
-        )}
-      </div>
-
-      <div style={card}>
-        <div style={pregunta}>¿Cambió algo respecto de lo planificado en la semana?</div>
-        <SiNo valor={m.cambio} onChange={v=>set({cambio:v})}/>
-        {m.cambio && (
-          <div style={{marginTop:12}}>
-            <div style={{fontSize:12,color:C.textMuted,marginBottom:6}}>Quitá bloques de la lista de arriba o agregá lo nuevo de hoy. El plan semanal no se modifica.</div>
-            <div style={{display:"flex",gap:8}}>
-              <input value={nuevo} onChange={e=>setNuevo(e.target.value)} onKeyDown={e=>e.key==="Enter"&&agregar()} placeholder="Agregar algo para hoy" style={{...inp,fontSize:13}}/>
-              <button onClick={agregar} style={{...btnPrimario,width:"auto",padding:"10px 16px",fontSize:13}}>Agregar</button>
-            </div>
-          </div>
-        )}
-      </div>
 
       <div style={card}>
         <div style={pregunta}>Pensando en ayer y en lo que planeo hoy, ¿qué podría hacer distinto para que mi misión sea más real hoy?</div>
