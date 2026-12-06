@@ -123,9 +123,6 @@ function Datos({datos:d}){
       <SLabel>{T.datosTitulo}</SLabel>
       <div style={sub}>{d.diasEvaluados ? `Del ${formatDate(d.desde)} al ${formatDate(d.hasta)} · solo lectura, del tracker.` : "Todavía no hay días cerrados en este trimestre."}</div>
       <div className="grid-2">
-        <Bloque t={`Tiempo por rol (planes semanales: ${d.semanasConPlan})`}>
-          {d.roles.length ? d.roles.map(r=><Fila key={r.num} a={r.nombre} b={`${r.pct}%`}/>) : nada("Sin planes semanales en el trimestre.")}
-        </Bloque>
         <Bloque t={`Salidas ante pedidos (${d.totalPedidos})`}>
           {d.totalPedidos ? d.salidas.map(s=><Fila key={s.v} a={s.t} b={`${s.n} · ${s.pct}%`}/>) : nada("Sin pedidos registrados.")}
         </Bloque>

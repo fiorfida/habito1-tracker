@@ -5,7 +5,7 @@ import { MatrizDecision } from "../components/Chispa";
 import { MISION, VISION_ALT, ROLES, ROLES_TODOS, nombreRol } from "../content/contenido";
 import { formatDate, addDays, todayBsAs } from "../lib/fechas";
 import { MESES, inicioTrimestral } from "../lib/periodos";
-import { tiempoPorRol, esV2, hs } from "../lib/semanal";
+import { esV2 } from "../lib/semanal";
 import { nuevoId } from "../lib/datos";
 import ObjetivosAnio, { objetivosDelAnio } from "./ObjetivosAnio";
 import MisionFamiliar from "../components/MisionFamiliar";
@@ -135,7 +135,7 @@ function lineasDeMeses(meses){
   return Object.entries(meses||{}).flatMap(([m,t])=>(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>({mes:m, texto:l, key:`${m}|${l}`})));
 }
 
-function Parte1({Y, datos, set, mensualLog, semanaLog, planLog, planTrim, trimestreLog, objetivos}){
+function Parte1({Y, datos, set, mensualLog, semanaLog, planTrim, trimestreLog, objetivos}){
   const items = lineasDeMeses(datos.meses);
   const meta = Math.max(1, Math.ceil(items.length*0.2));
   const marcados = items.filter(i=>datos.impacto?.[i.key]?.marcado).length;
@@ -143,10 +143,6 @@ function Parte1({Y, datos, set, mensualLog, semanaLog, planLog, planTrim, trimes
   const anuales = objetivosDelAnio(objetivos, Y);
   const t4 = (planTrim[`${Y}-Q4`]?.objetivos||[]).filter(o=>o.texto);
 
-  // Tiempo por rol del año: planes semanales cuyo sábado cae en el año.
-  const min = {};
-  Object.entries(planLog||{}).filter(([P])=>addDays(P,6).startsWith(String(Y))).forEach(([,pl])=>tiempoPorRol(pl.items||[], pl.agendadoPorRol).forEach(x=>{ min[x.rol.num]=(min[x.rol.num]||0)+x.min; }));
-  const total = Object.values(min).reduce((a,b)=>a+b,0);
 
   const ayudaMes = (m) => {
     const mesKey = `${Y}-${m}`;
@@ -215,16 +211,6 @@ function Parte1({Y, datos, set, mensualLog, semanaLog, planLog, planTrim, trimes
               </div>
             ))}
             <input value={v.nota||""} onChange={e=>setA({nota:e.target.value})} placeholder={`Nota sobre ${a.t.toLowerCase()}`} style={{...campo,marginTop:6,fontSize:12}}/>
-          </div>
-        ); })}
-      </div>
-
-      <div style={card}>
-        <SLabel>¿Qué ocupó más tiempo? · % por rol en {Y}</SLabel>
-        {total===0 ? <Pendiente>Sin planes semanales en {Y}.</Pendiente> : ROLES_TODOS.filter(r=>min[r.num]).map(r=>{ const pct=Math.round(min[r.num]/total*100); return (
-          <div key={r.num} style={{marginBottom:6}}>
-            <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:C.textSecond,marginBottom:2}}><span>{r.num} · {r.nombre}</span><span>{hs(min[r.num])} h · {pct}%</span></div>
-            <div style={{height:6,background:C.surfaceAlt,borderRadius:3}}><div style={{height:"100%",width:pct+"%",background:C.celeste,borderRadius:3}}/></div>
           </div>
         ); })}
       </div>

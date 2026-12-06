@@ -10,7 +10,7 @@ import { formatDate, dayOfWeek, addDays, dateRange } from "./fechas";
 import { rangoMes, nombreMes, partesTrimestre, nombreTrimestre, trimestreSiguiente, semanasDelTrimestre, MESES } from "./periodos";
 import { HABITOS_SEGUIDOS } from "./habitos";
 import { estadisticasRango } from "./estadisticas";
-import { datosSemana, itemsActivos, tiempoPorRol, diasDe, hs, esV2, metasPrevistas } from "./semanal";
+import { datosSemana, itemsActivos, tiempoPorRol, diasDe, hs, esV2, metasPrevistas, etiquetaControl, sierraActiva } from "./semanal";
 import { metasActivas } from "./metas";
 import { pedidosDe, salidaDe, salidasSemana } from "./habito2";
 
@@ -136,14 +136,16 @@ function docSemana(P, d, autor) {
     ]);
     const previstas = metasPrevistas(W, d.planLog, d.semanaLog) || {};
     const realizado = rev.realizado || {};
-    html += h2("REALIZADO VS. PLAN") + lista([
+    // Solo semanas viejas: desde dic-2026 el seguimiento vive en ClickUp.
+    if (Object.keys(realizado).length) html += h2("REALIZADO VS. PLAN") + lista([
       ...ROLES.flatMap(r => (previstas[r.num] || []).map((t, k) => t && t.trim() && `${r.num} · ${r.nombre}: ${t} → ${res(realizado[r.num]?.metas?.[k])}`)),
       ...ROLES.map(r => realizado[r.num]?.nota && `${r.num} · ${r.nombre} — avance: ${realizado[r.num].nota}`),
       realizado.general?.nota && `Avance general: ${realizado.general.nota}`,
     ]);
     const rf = rev.reflexion || {};
     html += h2("REFLEXIÓN") + lista([
-      (rf.preocupaciones || []).length > 0 && `Círculo de influencia: ${rf.preocupaciones.map(x => `${x.texto} (${x.control === true ? "en mi control" : x.control === false ? "no en mi control" : "sin clasificar"})`).join(" · ")}`,
+      rf.valores && `¿Mi semana tradujo mis valores y mi misión?: ${rf.valores}`,
+      (rf.preocupaciones || []).length > 0 && `Círculo de influencia: ${rf.preocupaciones.map(x => `${x.texto} (${etiquetaControl(x).toLowerCase()})`).join(" · ")}`,
       rf.libre && `Reflexión libre: ${rf.libre}`,
       rf.intencion && `Intención para la semana: ${rf.intencion}`,
     ]);
@@ -159,8 +161,14 @@ function docSemana(P, d, autor) {
     if (metasActivas(rev.metas).length) html += h2("METAS POR ROL") + lista(metasActivas(rev.metas).map(r => `${r.num} · ${r.nombre}: ${(rev.metas[r.num] || []).filter(Boolean).join(" · ")}`));
   }
   if (plan) {
-    const activos = itemsActivos(plan.items || []);
     html += h2("PLAN · METAS POR ROL") + lista(ROLES.map(r => { const m = (plan.metas?.[r.num] || []).filter(t => t && t.trim()); return m.length && `${r.num} · ${r.nombre}: ${m.join(" · ")}`; }));
+    const sierra = sierraActiva(plan.sierra);
+    if (sierra.length) html += h2("AFILAR LA SIERRA") + lista(sierra.map(x => `${x.t}: ${x.texto}`));
+    if (plan.programado) html += p(`¿Metas cargadas en ClickUp y tiempo bloqueado en Google Calendar?: ${plan.programado === "si" ? "Sí" : "No"}`);
+  }
+  // Semanas viejas: plan con bloques y capacidad cargados en el tracker.
+  if (plan && (plan.items || []).length) {
+    const activos = itemsActivos(plan.items || []);
     html += h2("PLAN · BLOQUES POR DÍA") + lista(diasDe(P).map(f => {
       const del = activos.filter(i => i.dia === f).sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99"));
       return `${dayOfWeek(f)} ${formatDate(f).slice(0, 5)}: ${del.length ? del.map(i => `${i.hora ? `${i.hora} ` : ""}${i.titulo} (${hs(i.minutos)} h · Rol ${i.rol})${plan.tareaClave?.[f] === i.id ? " ★ tarea clave" : ""}`).join(" · ") : "—"}`;
