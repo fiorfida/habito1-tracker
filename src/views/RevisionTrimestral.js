@@ -11,10 +11,12 @@ import PlanTrimestral from "./PlanTrimestral";
 import CierreMensual from "../components/CierreMensual";
 import AutoexamenCentros, { ResumenDecisiones } from "../components/AutoexamenCentros";
 import { examenAnterior, examenInicial, examenCompleto, datosTrimestre } from "../lib/centros";
-import { CENTROS_TEXTOS } from "../content/contenido";
+import { CENTROS_TEXTOS, MISION_FAMILIAR_TEXTOS } from "../content/contenido";
+import MisionFamiliar from "../components/MisionFamiliar";
+import { esQ2, revisionFamiliarCompleta } from "../lib/misionFamiliar";
 
 const PASOS = ["Recolección", "Misión y visión", CENTROS_TEXTOS.paso, "Objetivos del trimestre", "Hábitos y objetivos anuales", "Planificación", "Salida"];
-const P_CENTRO = 3, P_ULTIMO = PASOS.length;
+const P_MISION = 2, P_CENTRO = 3, P_ULTIMO = PASOS.length;
 const sub = { fontSize:12, color:C.textMuted, marginBottom:10 };
 const pregunta = { fontSize:14, fontWeight:500, color:C.textPrimary, margin:"12px 0 6px", lineHeight:1.5 };
 const area = { ...inp, resize:"vertical", fontSize:13, lineHeight:1.5 };
@@ -70,13 +72,26 @@ export default function RevisionTrimestral(props){
     setGuardando(false);
     return ok;
   };
-  const irA = async (n) => { setAviso(null); setError(null); await guardar({paso:n}); window.scrollTo(0,0); };
+  // Q2 (mitad de año): sin la revisión de la misión familiar con Flor no se pasa del paso "Misión y visión".
+  const faltaFamiliar = esQ2(K) && !revisionFamiliarCompleta(rev.misionFamiliar);
+  const irA = async (n) => {
+    setAviso(null);
+    if (faltaFamiliar && n > P_MISION) {
+      setError(MISION_FAMILIAR_TEXTOS.avisoIncompleto);
+      if (paso !== P_MISION) await guardar({paso:P_MISION});
+      window.scrollTo(0,0);
+      return;
+    }
+    setError(null); await guardar({paso:n}); window.scrollTo(0,0);
+  };
   const finalizar = async () => {
+    if (faltaFamiliar) { setAviso(null); setError(MISION_FAMILIAR_TEXTOS.avisoIncompleto); return; }
     if (!completoCentro) { setAviso(null); setError(CENTROS_TEXTOS.avisoIncompleto); return; }
     setError(null);
     if (await guardar({estado:"completa"})) setAviso("✓ Revisión trimestral completa.");
   };
-  const ctx = {...props, rev, set, setEn, examen};
+  const setMisionFamiliar = (mf) => { set({misionFamiliar:mf}); if (revisionFamiliarCompleta(mf)) setError(null); };
+  const ctx = {...props, rev, set, setEn, examen, setMisionFamiliar, errorFamiliar:faltaFamiliar?error:null};
 
   return (
     <div>
@@ -193,7 +208,7 @@ function Recoleccion({K, registros, mananaLog, semanaLog, mensualLog}){
 }
 
 // ─── Fase 1: revisión ──────────────────────────────────────────────────
-function MisionVision({rev, setEn}){
+function MisionVision({K, rev, setEn, setMisionFamiliar, errorFamiliar, contenidoCfg, onGuardarContenido}){
   return (
     <>
       <div style={card}>
@@ -204,6 +219,10 @@ function MisionVision({rev, setEn}){
         <div style={pregunta}>¿Hay algo del día a día que no esté priorizando bien?</div>
         <textarea value={rev.mision.priorizar} onChange={e=>setEn("mision",{priorizar:e.target.value})} rows={2} style={area}/>
       </div>
+      {esQ2(K)
+        ? <MisionFamiliar modo="revision" valor={rev.misionFamiliar} onChange={setMisionFamiliar} error={errorFamiliar}
+            contenidoCfg={contenidoCfg} onGuardarContenido={onGuardarContenido}/>
+        : <MisionFamiliar modo="lectura"/>}
       <div style={card}>
         <SLabel>✦ Visión</SLabel>
         <img src={`${process.env.PUBLIC_URL}/vision.webp`} alt={VISION_ALT} style={{width:"100%",height:"auto",display:"block",borderRadius:8}}/>

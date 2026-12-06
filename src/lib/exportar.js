@@ -2,7 +2,8 @@
 // Unidades: "mes:AAAA-MM", "semana:P" (domingo de la semana planificada),
 // "trimestre:AAAA-QN", "anual:AAAA". Cada una se arma entera desde los datos.
 // Todo registro va de más reciente a más viejo; las agendas, en orden calendario.
-import { PREGUNTAS_H1, PREGUNTA_H2, ROLES, nombreRol, FACTORES, CENTROS, CIERRE_DECISION, ESTADOS_DECISION } from "../content/contenido";
+import { PREGUNTAS_H1, PREGUNTA_H2, ROLES, nombreRol, FACTORES, CENTROS, CIERRE_DECISION, ESTADOS_DECISION, MISION_FAMILIAR, VIVIENDO } from "../content/contenido";
+import { esQ2 } from "./misionFamiliar";
 import { examenAnterior } from "./centros";
 import { finDefinido, fraseFin, textoCumplido } from "./fin";
 import { formatDate, dayOfWeek, addDays, dateRange } from "./fechas";
@@ -199,6 +200,7 @@ function docTrimestre(K, d, hoy, autor) {
     rev.mision?.corregir && `Misión, qué corregir: ${rev.mision.corregir}`, rev.mision?.priorizar && `Misión, qué no estoy priorizando: ${rev.mision.priorizar}`,
     rev.vision?.cambio && `Visión, qué cambió: ${rev.vision.cambio}`, rev.vision?.acerca && `Visión, qué no me acerca: ${rev.vision.acerca}`,
   ]);
+  if (conRev && esQ2(K)) html += seccionMisionFamiliar(rev.misionFamiliar, h2);
   const objs = (d.planTrim[K]?.objetivos || []).filter(o => o.texto);
   if (conRev) html += h2("OBJETIVOS DEL TRIMESTRE") + (objs.length
     ? lista(objs.map(o => `${nombreRol(o.rol)}: ${o.texto} → ${({ si: "Cumplí", parcial: "A medias", no: "No cumplí" })[rev.objetivos?.[o.id]?.estado] || "sin evaluar"}${rev.objetivos?.[o.id]?.porque ? ` — ${rev.objetivos[o.id].porque}` : ""}`))
@@ -216,6 +218,17 @@ function docTrimestre(K, d, hoy, autor) {
     if (plan.prioridad) html += p(`Prioridad: ${plan.prioridad}`);
   }
   return { nombre: `${anio}-T${q} · Revisión trimestral ${nombreTrimestre(K)}`, html: envolver(html) };
+}
+
+// Misión familiar (con Flor): texto vigente + registro de la revisión (anual y trimestral Q2).
+function seccionMisionFamiliar(mf, titulo) {
+  const r = mf || {};
+  return titulo("MISIÓN FAMILIAR (CON FLOR)") + p(MISION_FAMILIAR || "Todavía no la escribieron.") + lista([
+    `Revisada con Flor: ${r.revisadaConFlor ? `Sí${r.fecha ? ` · ${formatDate(r.fecha)}` : ""}` : "No"}`,
+    `¿La estamos viviendo?: ${VIVIENDO.find(x => x.v === r.laEstamosViviendo)?.t || "sin responder"}`,
+    r.cambios?.trim() && `¿Qué cambiamos?: ${r.cambios.trim()}`,
+    r.metaFamiliar?.trim() && `Meta familiar para los próximos 6 meses: ${r.metaFamiliar.trim()}`,
+  ]);
 }
 
 // Autoexamen de centros (centros/{K}).
@@ -267,6 +280,7 @@ function docAnual(Yt, d, autor) {
     p2.vision?.cambios && `Cambios a la visión: ${p2.vision.cambios}`,
     p2.roles?.nota && `Roles: ${p2.roles.nota}`,
   ]);
+  html += seccionMisionFamiliar(rev.misionFamiliar, h3);
   const nuevos = Object.values(d.objetivos || {}).filter(o => o.anio === Y + 1 && !o.archivado);
   html += h2(`PARTE 3 · OBJETIVOS ${Y + 1} (${estado(3)})`) + lista(nuevos.map(o => `${nombreRol(o.rol)}: ${o.central ? "★ " : ""}${o.titulo}${o.estadoActual || o.estadoDeseado ? ` (${o.estadoActual || "…"} → ${o.estadoDeseado || "…"})` : ""}${o.plazo ? ` · plazo ${formatDate(o.plazo)}` : ""}${o.paraQue ? ` · para qué: ${o.paraQue}` : ""}`));
   const habs = Object.values(d.habitos || {}).filter(h => h.anio === Y + 1 && h.prioridad && !h.archivado).sort((a, b) => (a.mes || 13) - (b.mes || 13));

@@ -8,6 +8,9 @@ import { MESES, inicioTrimestral } from "../lib/periodos";
 import { tiempoPorRol, esV2, hs } from "../lib/semanal";
 import { nuevoId } from "../lib/datos";
 import ObjetivosAnio, { objetivosDelAnio } from "./ObjetivosAnio";
+import MisionFamiliar from "../components/MisionFamiliar";
+import { revisionFamiliarCompleta } from "../lib/misionFamiliar";
+import { MISION_FAMILIAR_TEXTOS } from "../content/contenido";
 
 const PARTES = ["Evaluar el año", "Reconectar", "Objetivos", "Hábitos e inversiones", "Multiplicar"];
 const sub = { fontSize:12, color:C.textMuted, marginBottom:10 };
@@ -65,6 +68,10 @@ export default function RevisionAnual(props){
   const [parte, setParte] = useState(()=>{ const p = doc?.partes||{}; const f = [1,2,3,4,5].find(n=>p[n]?.estado!=="completa"); return f||1; });
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [error, setError] = useState(null);
+  // Misión familiar (con Flor): registro en anual/{Y}.misionFamiliar. Docs viejos no lo tienen.
+  const [misionFamiliar, setMisionFamiliarRaw] = useState(()=>doc?.misionFamiliar||null);
+  const setMisionFamiliar = (mf) => { setMisionFamiliarRaw(mf); setAviso(null); if (revisionFamiliarCompleta(mf)) setError(null); };
   const datos = partes[parte] || {};
   const set = (c) => { setPartes(p=>({...p, [parte]:{...(p[parte]||{}), ...c}})); setAviso(null); };
 
@@ -72,18 +79,20 @@ export default function RevisionAnual(props){
     setGuardando(true);
     const nuevas = {...partes, [parte]:{...(partes[parte]||{}), ...cambios}};
     setPartes(nuevas);
-    const ok = await onGuardar(Y, {v:2, anio:Y, partes:nuevas, ts:todayBsAs()});
+    const ok = await onGuardar(Y, {v:2, anio:Y, partes:nuevas, ...(misionFamiliar?{misionFamiliar}:{}), ts:todayBsAs()});
     setGuardando(false);
     return ok;
   };
   const completar = async () => {
+    if (parte===2 && !revisionFamiliarCompleta(misionFamiliar)) { setAviso(null); setError(MISION_FAMILIAR_TEXTOS.avisoIncompleto); return; }
+    setError(null);
     if (parte===1) await props.persistirEvaluaciones(datos.objetivos||{});
     if (parte===5) await props.onGuardarAgenda(datos.agenda||{});
     if (await guardar({estado:"completa"})) { setAviso(`✓ Parte ${parte} completa.`); window.scrollTo(0,0); }
   };
-  const ir = async (n) => { await guardar(); setParte(n); setAviso(null); window.scrollTo(0,0); };
+  const ir = async (n) => { await guardar(); setParte(n); setAviso(null); setError(null); window.scrollTo(0,0); };
   const completas = [1,2,3,4,5].filter(n=>partes[n]?.estado==="completa").length;
-  const ctx = {...props, datos, set};
+  const ctx = {...props, datos, set, misionFamiliar, setMisionFamiliar, error};
 
   return (
     <div>
@@ -109,6 +118,7 @@ export default function RevisionAnual(props){
       {parte===4 && <Parte4 {...ctx}/>}
       {parte===5 && <Parte5 {...ctx}/>}
 
+      {error && <div style={{fontSize:13,color:C.no,marginTop:12}}>{error}</div>}
       <div style={{display:"flex",gap:8,marginTop:16,flexWrap:"wrap"}}>
         <button onClick={async()=>{ if(await guardar()) setAviso("✓ Guardado. Podés retomar cuando quieras."); }} style={{...btnPrimario,flex:"1 1 140px",background:C.surface,color:C.navy,border:`1px solid ${C.border}`}}>{guardando?"Guardando…":"Guardar"}</button>
         <button onClick={completar} style={{...btnPrimario,flex:"2 1 180px",background:datos.estado==="completa"?C.yes:C.navy}}>
@@ -269,7 +279,7 @@ function Parte1({Y, datos, set, mensualLog, semanaLog, planLog, planTrim, trimes
 }
 
 // ─── Parte 2: reconectar con lo importante ─────────────────────────────
-function Parte2({datos, set, contenidoCfg, onGuardarContenido}){
+function Parte2({datos, set, contenidoCfg, onGuardarContenido, misionFamiliar, setMisionFamiliar, error}){
   const [editMision, setEditMision] = useState(false);
   const [textoMision, setTextoMision] = useState(MISION);
   const [roles, setRoles] = useState(()=>ROLES_TODOS.map(r=>({...r})));
@@ -317,6 +327,9 @@ function Parte2({datos, set, contenidoCfg, onGuardarContenido}){
           {historial.map((h,k)=><div key={k} style={{fontSize:12,color:C.textSecond,whiteSpace:"pre-line",padding:"8px 0",borderTop:`1px solid ${C.border}`}}><strong>Hasta {formatDate(h.hasta)}</strong>{"\n"}{h.texto}</div>)}
         </details>}
       </div>
+
+      <MisionFamiliar modo="revision" valor={misionFamiliar} onChange={setMisionFamiliar} error={error}
+        contenidoCfg={contenidoCfg} onGuardarContenido={onGuardarContenido}/>
 
       <div style={card}>
         <SLabel>✦ Visión a 5 años</SLabel>

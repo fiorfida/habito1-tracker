@@ -290,6 +290,39 @@ export const LINEA_BASE_2026Q4 = {
   ],
 };
 
+// ─── Hábito 2 · Misión familiar (con Flor) ─────────────────────────────
+// Se revisa en familia dos veces por año: en la anual (Parte 2) y en la trimestral del Q2.
+// El texto vive en config/contenido (misionFamiliar); el registro, en anual/{AAAA} y trimestre/{AAAA}-Q2.
+// Las claves `v` se guardan en Firestore: no cambiarlas. Los textos sí.
+export const MISION_FAMILIAR_TEXTOS = {
+  titulo: "👨‍👩‍👧 Misión familiar (con Flor)",
+  guiaUrl: "https://claude.ai/artifact/Bq1K91L4JeQrjAywbYAAUp",
+  guiaLink: "Abrir la guía con Flor",
+  vacia: "Todavía no la escribieron.",
+  editar: "✏️ Editar la misión familiar",
+  escribir: "✏️ Escribir la misión familiar",
+  guardarTexto: "Guardar misión familiar",
+  cancelar: "Cancelar",
+  historialNota: "La versión actual queda en el historial.",
+  versiones: "Versiones anteriores",
+  hasta: "Hasta",
+  guardada: "✓ Misión familiar actualizada.",
+  laEstamosViviendo: "¿La estamos viviendo?",
+  cambios: "¿Qué cambiamos?",
+  cambiosPlaceholder: "Si todavía no la escribieron, dejá constancia de en qué quedaron.",
+  meta: "Meta familiar para los próximos 6 meses",
+  metaPlaceholder: "Una meta concreta, de los dos",
+  check: "✅ La revisé con Flor",
+  fecha: "Fecha de la revisión",
+  ayuda: "Covey: revisarla dos veces por año. Sin participación no hay compromiso.",
+  avisoIncompleto: "Falta revisar la misión familiar con Flor.",
+};
+export const VIVIENDO = [
+  { v:"si",       t:"Sí" },
+  { v:"a_medias", t:"A medias" },
+  { v:"no",       t:"No" },
+];
+
 export const PREGUNTAS_H1 = [
   { id:"p1", label:"H1 — Foco", pregunta:"¿Puse mi energía en lo que puedo controlar?",         ayuda:"SÍ = me enfoqué en mi Círculo de Influencia. NO = gasté energía en preocupaciones fuera de mi control." },
   { id:"p2", label:"H1 — Lenguaje",  pregunta:"¿Usé lenguaje proactivo durante el día?",             ayuda:"SÍ = evité 'tengo que', 'no puedo', 'me hizo'. NO = caí en lenguaje reactivo." },
@@ -315,10 +348,12 @@ export const PREGUNTAS_SEMANA = [
 // ROLES = roles activos (planificación); ROLES_TODOS incluye los archivados
 // (para nombrar roles en registros históricos).
 export let MISION = MISION_BASE;
+export let MISION_FAMILIAR = "";   // vacía hasta que la escriban con Flor
 export let ROLES = ROLES_BASE;
 export let ROLES_TODOS = ROLES_BASE;
 export function aplicarContenido(cfg) {
   MISION = cfg?.mision || MISION_BASE;
+  MISION_FAMILIAR = cfg?.misionFamiliar || "";
   ROLES_TODOS = cfg?.roles?.length ? cfg.roles : ROLES_BASE;
   ROLES = ROLES_TODOS.filter(r => !r.archivado);
 }

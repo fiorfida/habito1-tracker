@@ -3,6 +3,7 @@ import { C, card, inp, btnPrimario } from "../theme";
 import { SLabel, MetasRolLista, SalidaChip } from "../components/ui";
 import { MISION, VISION_ALT, ROLES, PRINCIPIOS, nombreRol, AFIRMACION, ENSAYO, SALIDAS } from "../content/contenido";
 import { finDefinido, partesFin, fraseFin } from "../lib/fin";
+import MisionFamiliar from "../components/MisionFamiliar";
 import { formatDate } from "../lib/fechas";
 import { itemsActivos, hs } from "../lib/semanal";
 
@@ -107,6 +108,7 @@ export default function Manana({today, doc, plan, mananaLog, frase, onGuardar, e
           )}
         </div>
       )}
+      {paso===1 && <MisionFamiliar modo="lectura" ocultarSiVacia/>}
 
       {paso===2 && (
         <div style={card}>
