@@ -118,6 +118,7 @@ function Trimestral(props){
         <RevisionTrimestral key={K} K={K} doc={trimestreLog[K]} planTrim={planTrim} objetivos={objetivos} pesos={chispa.pesos}
           registros={props.registros} mananaLog={props.mananaLog} semanaLog={props.semanaLog} mensualLog={props.mensualLog}
           planLog={props.planLog} centrosLog={props.centrosLog} onGuardarCentros={props.onGuardarCentros}
+          contenidoCfg={props.contenidoCfg} onGuardarContenido={props.onGuardarContenido}
           onGuardar={props.onGuardarTrimestral} onGuardarPlan={props.onGuardarPlanTrim}/>
       </div>
     );
