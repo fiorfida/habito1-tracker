@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/habito1-tracker/static/css/main.2f13fc75.css",
-    "main.js": "/habito1-tracker/static/js/main.f6f1e16a.js",
+    "main.js": "/habito1-tracker/static/js/main.d94bb1de.js",
     "index.html": "/habito1-tracker/index.html",
     "main.2f13fc75.css.map": "/habito1-tracker/static/css/main.2f13fc75.css.map",
-    "main.f6f1e16a.js.map": "/habito1-tracker/static/js/main.f6f1e16a.js.map"
+    "main.d94bb1de.js.map": "/habito1-tracker/static/js/main.d94bb1de.js.map"
   },
   "entrypoints": [
     "static/css/main.2f13fc75.css",
-    "static/js/main.f6f1e16a.js"
+    "static/js/main.d94bb1de.js"
   ]
 }
